@@ -1,0 +1,260 @@
+@import "tailwindcss";
+
+/* Enable class-based dark mode via next-themes (<html class="dark">) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   1. LIGHT THEME (Default — extracted from HeadChef logo & Home mockup)
+   ========================================================================== */
+:root {
+  /* Core Surfaces */
+  --canvas: #FAF7F2;              /* Main app background */
+  --surface: #FFFDFB;             /* Navbar, cards, modals */
+  --surface-elevated: #FFFFFF;    /* Floating popovers, dropdowns */
+  --surface-muted: #F1EBE2;       /* Subtle inputs, inactive pills */
+  --surface-stone: #B8B2A8;       /* Signature Home.jpg hero backdrop */
+  --logo-pill: #FFF0E2;           /* Exact warm peach behind HeadChef logo */
+
+  /* Typography */
+  --ink: #231A15;                 /* Primary text ("Cook Without Stress.") */
+  --ink-secondary: #5C5047;       /* Subtitle & description text */
+  --ink-muted: #8A7D72;           /* Placeholders, timestamps */
+
+  /* Brand & Kitchen Accents */
+  --brand: #FF6B24;               /* Chef hat tangerine / Primary CTA */
+  --brand-hover: #EB5A14;
+  --brand-foreground: #231A15;    /* High-contrast espresso on orange (matches mockup) */
+  --brand-soft: #FFD9BC;          /* Secondary CTA ("Watch Demo") */
+  --brand-soft-hover: #FFCBA3;
+  --brand-soft-foreground: #231A15;
+  --accent-amber: #E8901C;        /* Knife handle warm honey gold */
+  --accent-cream: #F5F3DF;        /* Chef hat fill highlight */
+
+  /* Borders & Rings */
+  --border: #E6DDD2;
+  --border-strong: #CFC3B4;
+  --ring: #FF6B24;
+
+  /* Fitness & Nutrition Semantic Tokens */
+  --macro-protein: #2E8B57;
+  --macro-protein-soft: #E3F4EA;
+  --macro-carbs: #E8901C;
+  --macro-carbs-soft: #FDF0DB;
+  --macro-fat: #C85A32;
+  --macro-fat-soft: #FCEAE3;
+
+  /* Calorie Banking & Planner Statuses */
+  --status-safe: #2E8B57;
+  --status-safe-soft: #E3F4EA;
+  --status-splurge: #D97706;
+  --status-splurge-soft: #FEF3C7;
+  --status-balanced: #248277;
+  --status-balanced-soft: #E0F2F1;
+  --status-overflow: #D93829;
+  --status-overflow-soft: #FDE8E6;
+
+  /* Warm Kitchen Shadows */
+  --shadow-card: 0 4px 18px -2px rgb(35 26 21 / 0.08), 0 2px 6px -2px rgb(35 26 21 / 0.05);
+  --shadow-pill: 0 4px 12px -1px rgb(35 26 21 / 0.14);
+  --shadow-cta: 0 6px 16px -3px rgb(255 107 36 / 0.34);
+  --shadow-nav: 0 2px 12px 0 rgb(35 26 21 / 0.08);
+}
+
+/* ==========================================================================
+   2. DARK THEME (Warm Cast-Iron & Smoked Espresso)
+   ========================================================================== */
+.dark {
+  /* Core Surfaces */
+  --canvas: #151210;
+  --surface: #1E1916;
+  --surface-elevated: #28221E;
+  --surface-muted: #2D2621;
+  --surface-stone: #231E1A;       /* Rich smoked taupe-charcoal hero */
+  --logo-pill: #FFF0E2;           /* Keeps the logo crisp & recognizable on dark nav */
+
+  /* Typography */
+  --ink: #F6EFE6;
+  --ink-secondary: #C5B9AE;
+  --ink-muted: #8E8176;
+
+  /* Brand & Kitchen Accents */
+  --brand: #FF7A38;
+  --brand-hover: #FF8E54;
+  --brand-foreground: #19120E;
+  --brand-soft: #3D281D;
+  --brand-soft-hover: #4D3324;
+  --brand-soft-foreground: #FFD4B3;
+  --accent-amber: #F5A623;
+  --accent-cream: #3A3628;
+
+  /* Borders & Rings */
+  --border: #332B25;
+  --border-strong: #4A3F36;
+  --ring: #FF7A38;
+
+  /* Fitness & Nutrition Semantic Tokens */
+  --macro-protein: #4ADE80;
+  --macro-protein-soft: #143322;
+  --macro-carbs: #FBBF24;
+  --macro-carbs-soft: #382910;
+  --macro-fat: #F08057;
+  --macro-fat-soft: #3B2017;
+
+  /* Calorie Banking & Planner Statuses */
+  --status-safe: #4ADE80;
+  --status-safe-soft: #143322;
+  --status-splurge: #FBBF24;
+  --status-splurge-soft: #382910;
+  --status-balanced: #38B2AC;
+  --status-balanced-soft: #133130;
+  --status-overflow: #F87171;
+  --status-overflow-soft: #3B1818;
+
+  /* Deep Warm Shadows */
+  --shadow-card: 0 8px 24px -4px rgb(0 0 0 / 0.45);
+  --shadow-pill: 0 4px 14px -1px rgb(0 0 0 / 0.55);
+  --shadow-cta: 0 6px 20px -3px rgb(255 122 56 / 0.28);
+  --shadow-nav: 0 2px 16px 0 rgb(0 0 0 / 0.45);
+}
+
+/* ==========================================================================
+   3. TAILWIND v4 THEME MAPPING
+   ========================================================================== */
+@theme inline {
+  /* Fonts (bound to next/font variables in layout.tsx) */
+  --font-display: var(--font-caveat-brush), cursive;
+  --font-sans: var(--font-nunito), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), monospace;
+
+  /* Color Tokens */
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-stone: var(--surface-stone);
+  --color-logo-pill: var(--logo-pill);
+
+  --color-ink: var(--ink);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-soft-hover: var(--brand-soft-hover);
+  --color-brand-soft-foreground: var(--brand-soft-foreground);
+  --color-accent-amber: var(--accent-amber);
+  --color-accent-cream: var(--accent-cream);
+
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-ring: var(--ring);
+
+  --color-macro-protein: var(--macro-protein);
+  --color-macro-protein-soft: var(--macro-protein-soft);
+  --color-macro-carbs: var(--macro-carbs);
+  --color-macro-carbs-soft: var(--macro-carbs-soft);
+  --color-macro-fat: var(--macro-fat);
+  --color-macro-fat-soft: var(--macro-fat-soft);
+
+  --color-status-safe: var(--status-safe);
+  --color-status-safe-soft: var(--status-safe-soft);
+  --color-status-splurge: var(--status-splurge);
+  --color-status-splurge-soft: var(--status-splurge-soft);
+  --color-status-balanced: var(--status-balanced);
+  --color-status-balanced-soft: var(--status-balanced-soft);
+  --color-status-overflow: var(--status-overflow);
+  --color-status-overflow-soft: var(--status-overflow-soft);
+
+  /* Shadows */
+  --shadow-card: var(--shadow-card);
+  --shadow-pill: var(--shadow-pill);
+  --shadow-cta: var(--shadow-cta);
+  --shadow-nav: var(--shadow-nav);
+
+  /* Consistent Rounded Corners */
+  --radius-card: 1.25rem;
+  --radius-button: 0.875rem;
+  --radius-pill: 9999px;
+}
+
+/* ==========================================================================
+   4. BASE STYLES & REUSABLE HEADCHEF UTILITIES
+   ========================================================================== */
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 200ms ease, color 200ms ease;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+}
+
+/* Signature HeadChef tactile buttons & Cook Mode numeric alignment */
+@layer utilities {
+  .hc-heading {
+    font-family: var(--font-display);
+    letter-spacing: 0.01em;
+    line-height: 1.08;
+  }
+
+  .hc-btn-primary {
+    background-color: var(--brand);
+    color: var(--brand-foreground);
+    font-weight: 700;
+    border-radius: var(--radius-button);
+    box-shadow: var(--shadow-cta);
+    transition: transform 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  .hc-btn-primary:hover {
+    background-color: var(--brand-hover);
+    transform: translateY(-1px);
+  }
+
+  .hc-btn-primary:active {
+    transform: translateY(0);
+  }
+
+  .hc-btn-secondary {
+    background-color: var(--brand-soft);
+    color: var(--brand-soft-foreground);
+    font-weight: 700;
+    border-radius: var(--radius-button);
+    box-shadow: var(--shadow-card);
+    transition: transform 150ms ease, background-color 150ms ease;
+  }
+
+  .hc-btn-secondary:hover {
+    background-color: var(--brand-soft-hover);
+    transform: translateY(-1px);
+  }
+
+  .hc-card {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  /* Prevents timer countdowns and calorie rings from jittering horizontally */
+  .hc-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
