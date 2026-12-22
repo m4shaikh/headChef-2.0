@@ -738,7 +738,7 @@ export default function PlannerPage() {
             </div>
           </section>
 
-          {/* Undo Banner after Calorie Banking */}
+            {/* Undo Banner after Calorie Banking */}
           {lastAdjustment && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-status-balanced bg-status-balanced-soft px-4 py-3">
               <p className="text-xs font-bold text-status-balanced">
