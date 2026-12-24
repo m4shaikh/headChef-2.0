@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import AuthModal, { AuthTab } from "@/components/Auth/AuthModal";
+import OnboardingModal from "@/components/Onboarding/OnboardingModal";
 import {
   apiFetch,
   AuthTokens,
@@ -33,6 +34,8 @@ interface AuthContextValue {
   isLoading: boolean;
   openAuthModal: (tab?: AuthTab) => void;
   closeAuthModal: () => void;
+  openOnboardingModal: () => void;
+  closeOnboardingModal: () => void;
   refreshUser: () => Promise<void>;
   logout: () => void;
 }
@@ -43,8 +46,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [modalTab, setModalTab] = useState<AuthTab>("signup");
+
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalTab, setAuthModalTab] = useState<AuthTab>("signup");
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
 
   const refreshUser = useCallback(async () => {
     const tokens = getStoredTokens();
@@ -70,25 +75,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshUser]);
 
   const openAuthModal = useCallback((tab: AuthTab = "signup") => {
-    setModalTab(tab);
-    setModalOpen(true);
+    setOnboardingOpen(false);
+    setAuthModalTab(tab);
+    setAuthModalOpen(true);
   }, []);
 
-  const closeAuthModal = useCallback(() => {
-    setModalOpen(false);
-  }, []);
+  const closeAuthModal = useCallback(() => setAuthModalOpen(false), []);
+  const openOnboardingModal = useCallback(() => setOnboardingOpen(true), []);
+  const closeOnboardingModal = useCallback(() => setOnboardingOpen(false), []);
 
+  // Central post-login router: new users go to OnboardingModal, returning users go to /home
   const handleAuthenticated = useCallback(
     (authedUser: AuthUser, tokens: AuthTokens) => {
       setStoredTokens(tokens);
       setUser(authedUser);
+      setAuthModalOpen(false);
+
+      if (!authedUser.onboarding_completed) {
+        setOnboardingOpen(true);
+      } else {
+        router.push("/home");
+      }
     },
-    []
+    [router]
   );
+
+  const handleOnboardingCompleted = useCallback((updatedUser: AuthUser) => {
+    setUser(updatedUser);
+    setOnboardingOpen(false);
+  }, []);
 
   const logout = useCallback(() => {
     clearStoredTokens();
     setUser(null);
+    setOnboardingOpen(false);
     router.push("/");
   }, [router]);
 
@@ -100,16 +120,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         openAuthModal,
         closeAuthModal,
+        openOnboardingModal,
+        closeOnboardingModal,
         refreshUser,
         logout,
       }}
     >
       {children}
+
       <AuthModal
-        isOpen={modalOpen}
-        initialTab={modalTab}
+        isOpen={authModalOpen}
+        initialTab={authModalTab}
         onClose={closeAuthModal}
         onAuthenticated={handleAuthenticated}
+      />
+
+      <OnboardingModal
+        isOpen={onboardingOpen}
+        user={user}
+        onClose={closeOnboardingModal}
+        onCompleted={handleOnboardingCompleted}
       />
     </AuthContext.Provider>
   );

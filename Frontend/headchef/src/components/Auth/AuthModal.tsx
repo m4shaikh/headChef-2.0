@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -57,7 +56,6 @@ export default function AuthModal({
   onClose,
   onAuthenticated,
 }: AuthModalProps) {
-  const router = useRouter();
 
   const [tab, setTab] = useState<AuthTab>(initialTab);
   const [stage, setStage] = useState<AuthStage>("form");
@@ -211,8 +209,7 @@ export default function AuthModal({
       });
 
       onAuthenticated(data.user, data.tokens);
-      onClose();
-      router.push(data.user.onboarding_completed ? "/planner" : "/onboarding/setup");
+      
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Verification failed.");
     } finally {
