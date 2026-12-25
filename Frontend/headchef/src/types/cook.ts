@@ -50,3 +50,9 @@ export interface PersonalNutrition {
   carbsG: number;
   fatG: number;
 }   
+
+export interface StepTimerState {
+  remaining: number;
+  running: boolean;
+  endsAt: number | null;
+}

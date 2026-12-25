@@ -2,24 +2,21 @@
 
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2, Clock, Flame } from "lucide-react";
 import IngredientsPanel from "@/components/Cook/IngredientsPanel";
 import StepCockpit from "@/components/Cook/StepCockpit";
 import FinishCookModal from "@/components/Cook/FinishCookModal";
-import { resolveFallbackRecipe } from "@/components/Cook/cookData";
+import {
+  buildInitialTimers,
+  clearPersistedTimers,
+  getTimerStorageKey,
+  loadPersistedTimers,
+  resolveFallbackRecipe,
+  savePersistedTimers,
+} from "@/components/Cook/cookData";
 import { apiFetch } from "@/lib/api";
 import type { CookRecipe, StepTimerState } from "@/types/cook";
-
-function buildInitialTimers(recipe: CookRecipe): Record<number, StepTimerState> {
-  const init: Record<number, StepTimerState> = {};
-  recipe.steps.forEach((s) => {
-    if (s.timerSeconds) {
-      init[s.stepNumber] = { remaining: s.timerSeconds, running: false };
-    }
-  });
-  return init;
-}
 
 function CookModeContent() {
   const params = useParams<{ slug?: string; id?: string }>();
@@ -42,11 +39,22 @@ function CookModeContent() {
   const [mobileTab, setMobileTab] = useState<"STEPS" | "INGREDIENTS">("STEPS");
   const [finishOpen, setFinishOpen] = useState(false);
   const [eatenFraction, setEatenFraction] = useState(1.0);
+
+  const storageKey = useMemo(
+    () => getTimerStorageKey(recipeKey || recipe.slug, slotId),
+    [recipeKey, recipe.slug, slotId]
+  );
+
+  // SSR-safe defaults; hydrated from localStorage right after mount
   const [timers, setTimers] = useState<Record<number, StepTimerState>>(() =>
     buildInitialTimers(resolveFallbackRecipe(recipeKey))
   );
 
-  // Hydrate recipe from Django when available
+  useEffect(() => {
+    setTimers(loadPersistedTimers(storageKey, recipe));
+  }, [storageKey, recipe]);
+
+  // Hydrate recipe from Django when available without wiping persisted timers
   useEffect(() => {
     if (!recipeKey) return;
     let active = true;
@@ -55,7 +63,7 @@ function CookModeContent() {
       .then((live) => {
         if (!active || !live?.steps?.length) return;
         setRecipe(live);
-        setTimers(buildInitialTimers(live));
+        setTimers(loadPersistedTimers(storageKey, live));
         setCurrentStepIdx(0);
       })
       .catch(() => {
@@ -65,39 +73,69 @@ function CookModeContent() {
     return () => {
       active = false;
     };
-  }, [recipeKey]);
+  }, [recipeKey, storageKey]);
 
-  // Tick any active timers every second
+  const updateTimers = useCallback(
+    (
+      updater: (
+        prev: Record<number, StepTimerState>
+      ) => Record<number, StepTimerState>
+    ) => {
+      setTimers((prev) => {
+        const next = updater(prev);
+        savePersistedTimers(storageKey, next);
+        return next;
+      });
+    },
+    [storageKey]
+  );
+
+  const hasRunningTimers = useMemo(
+    () => Object.values(timers).some((t) => t.running && t.endsAt !== null),
+    [timers]
+  );
+
+  // Recompute remaining seconds from endsAt so reloads & background tabs stay accurate
   useEffect(() => {
-    const hasRunning = Object.values(timers).some((t) => t.running && t.remaining > 0);
-    if (!hasRunning) return;
+    if (!hasRunningTimers) return;
 
     const interval = setInterval(() => {
+      const now = Date.now();
       setTimers((prev) => {
         const next = { ...prev };
         let changed = false;
+        let finishedAny = false;
+
         Object.keys(next).forEach((key) => {
           const stepNum = Number(key);
           const item = next[stepNum];
-          if (item.running && item.remaining > 0) {
-            next[stepNum] = {
-              remaining: item.remaining - 1,
-              running: item.remaining - 1 > 0,
-            };
-            changed = true;
+          if (item.running && item.endsAt) {
+            const remaining = Math.max(0, Math.ceil((item.endsAt - now) / 1000));
+            if (remaining !== item.remaining || remaining === 0) {
+              next[stepNum] = {
+                remaining,
+                running: remaining > 0,
+                endsAt: remaining > 0 ? item.endsAt : null,
+              };
+              changed = true;
+              if (remaining === 0) finishedAny = true;
+            }
           }
         });
+
+        if (finishedAny) savePersistedTimers(storageKey, next);
         return changed ? next : prev;
       });
-    }, 1000);
+    }, 500);
 
     return () => clearInterval(interval);
-  }, [timers]);
+  }, [hasRunningTimers, storageKey]);
 
   const scaledIngredients = useMemo(() => {
     return recipe.ingredients.map((ing) => {
       const personalFactor =
-        initialPlanScale < 1 && (ing.macroRole === "CARB" || ing.macroRole === "FAT")
+        initialPlanScale < 1 &&
+        (ing.macroRole === "CARB" || ing.macroRole === "FAT")
           ? initialPlanScale
           : 1;
       const raw = ing.quantity * personalFactor * householdServings;
@@ -124,24 +162,62 @@ function CookModeContent() {
   };
 
   const toggleTimer = (stepNum: number) => {
-    setTimers((prev) => ({
-      ...prev,
-      [stepNum]: { ...prev[stepNum], running: !prev[stepNum].running },
-    }));
+    updateTimers((prev) => {
+      const current = prev[stepNum];
+      if (!current) return prev;
+
+      if (current.running) {
+        const remaining = current.endsAt
+          ? Math.max(0, Math.ceil((current.endsAt - Date.now()) / 1000))
+          : current.remaining;
+        return {
+          ...prev,
+          [stepNum]: { remaining, running: false, endsAt: null },
+        };
+      }
+
+      if (current.remaining <= 0) return prev;
+      return {
+        ...prev,
+        [stepNum]: {
+          remaining: current.remaining,
+          running: true,
+          endsAt: Date.now() + current.remaining * 1000,
+        },
+      };
+    });
   };
 
   const resetTimer = (stepNum: number, defaultSec: number) => {
-    setTimers((prev) => ({
+    updateTimers((prev) => ({
       ...prev,
-      [stepNum]: { remaining: defaultSec, running: false },
+      [stepNum]: { remaining: defaultSec, running: false, endsAt: null },
     }));
   };
 
   const addSeconds = (stepNum: number, extra: number) => {
-    setTimers((prev) => ({
-      ...prev,
-      [stepNum]: { ...prev[stepNum], remaining: prev[stepNum].remaining + extra },
-    }));
+    updateTimers((prev) => {
+      const current = prev[stepNum];
+      if (!current) return prev;
+
+      if (current.running && current.endsAt) {
+        const nextEndsAt = current.endsAt + extra * 1000;
+        const remaining = Math.max(0, Math.ceil((nextEndsAt - Date.now()) / 1000));
+        return {
+          ...prev,
+          [stepNum]: { remaining, running: true, endsAt: nextEndsAt },
+        };
+      }
+
+      return {
+        ...prev,
+        [stepNum]: {
+          remaining: current.remaining + extra,
+          running: false,
+          endsAt: null,
+        },
+      };
+    });
   };
 
   const handleConfirmLog = async () => {
@@ -156,7 +232,13 @@ function CookModeContent() {
         // Fallback if planner slot endpoint isn't wired yet
       });
     }
+    clearPersistedTimers(storageKey);
     router.push(slotId ? "/planner" : "/home");
+  };
+
+  const handleSkipLog = () => {
+    clearPersistedTimers(storageKey);
+    router.push("/home");
   };
 
   return (
@@ -210,14 +292,16 @@ function CookModeContent() {
         </div>
       </header>
 
-      {/* Mobile Panel Switcher (keeps mobile single-screen too) */}
+      {/* Mobile Panel Switcher */}
       <div className="shrink-0 border-b border-border bg-surface px-4 py-2 lg:hidden">
         <div className="grid grid-cols-2 rounded-xl bg-surface-muted p-1">
           <button
             type="button"
             onClick={() => setMobileTab("STEPS")}
             className={`rounded-lg py-1.5 text-xs font-extrabold ${
-              mobileTab === "STEPS" ? "bg-surface text-ink shadow-xs" : "text-ink-secondary"
+              mobileTab === "STEPS"
+                ? "bg-surface text-ink shadow-xs"
+                : "text-ink-secondary"
             }`}
           >
             Steps ({currentStepIdx + 1}/{recipe.steps.length})
@@ -279,7 +363,7 @@ function CookModeContent() {
         nutrition={personalNutrition}
         onChangeFraction={setEatenFraction}
         onConfirmLog={handleConfirmLog}
-        onSkip={() => router.push("/home")}
+        onSkip={handleSkipLog}
         onClose={() => setFinishOpen(false)}
       />
     </main>

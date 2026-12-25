@@ -1,4 +1,4 @@
-import type { CookRecipe } from "@/types/cook";
+import type { CookRecipe, StepTimerState } from "@/types/cook";
 
 export function formatTime(totalSeconds: number): string {
   const mins = Math.floor(totalSeconds / 60);
@@ -127,3 +127,81 @@ export function resolveFallbackRecipe(key?: string): CookRecipe {
   const byId = Object.values(FALLBACK_COOK_RECIPES).find((r) => r.id === key);
   return byId ?? FALLBACK_COOK_RECIPES["moong-dal-tadka-jeera-rice"];
 }
+
+
+export function getTimerStorageKey(recipeKey: string, slotId: string | null): string {
+  return `headchef_timers:${recipeKey}:${slotId ?? "standalone"}`;
+}
+
+export function buildInitialTimers(recipe: CookRecipe): Record<number, StepTimerState> {
+  const init: Record<number, StepTimerState> = {};
+  recipe.steps.forEach((s) => {
+    if (s.timerSeconds) {
+      init[s.stepNumber] = {
+        remaining: s.timerSeconds,
+        running: false,
+        endsAt: null,
+      };
+    }
+  });
+  return init;
+}
+
+export function loadPersistedTimers(
+  storageKey: string,
+  recipe: CookRecipe
+): Record<number, StepTimerState> {
+  const defaults = buildInitialTimers(recipe);
+  if (typeof window === "undefined") return defaults;
+
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return defaults;
+    const saved = JSON.parse(raw) as Record<string, StepTimerState>;
+    const now = Date.now();
+    const merged: Record<number, StepTimerState> = { ...defaults };
+
+    Object.keys(defaults).forEach((key) => {
+      const stepNum = Number(key);
+      const entry = saved[key];
+      if (!entry) return;
+
+      if (entry.running && entry.endsAt) {
+        const remaining = Math.max(0, Math.ceil((entry.endsAt - now) / 1000));
+        merged[stepNum] = {
+          remaining,
+          running: remaining > 0,
+          endsAt: remaining > 0 ? entry.endsAt : null,
+        };
+      } else if (typeof entry.remaining === "number") {
+        merged[stepNum] = {
+          remaining: Math.max(0, entry.remaining),
+          running: false,
+          endsAt: null,
+        };
+      }
+    });
+
+    return merged;
+  } catch {
+    return defaults;
+  }
+}
+
+export function savePersistedTimers(
+  storageKey: string,
+  timers: Record<number, StepTimerState>
+) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(timers));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+export function clearPersistedTimers(storageKey: string) {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(storageKey);
+}
+
