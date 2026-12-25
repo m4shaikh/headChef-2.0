@@ -1,12 +1,16 @@
 from django.urls import path
-from . import views
+from .views import (
+    BiometricLogView,
+    FavoriteFoodDeleteView,
+    FavoriteFoodListCreateView,
+    FitnessProfileView,
+    FoodPreferenceView,
+)
 
 urlpatterns = [
-    path("calculate/", views.CalculateMetricsView.as_view(), name="fitness-calculate"),
-    path("profile/", views.FitnessProfileView.as_view(), name="fitness-profile"),
-    path("profile/recalibrate/", views.RecalibrateProfileView.as_view(), name="fitness-recalibrate"),
-    path("biometrics/", views.BiometricLogListCreateView.as_view(), name="biometric-logs"),
-    path("preferences/", views.FoodPreferenceView.as_view(), name="food-preferences"),
-    path("favorites/", views.FavoriteFoodListCreateView.as_view(), name="favorite-list"),
-    path("favorites/<uuid:pk>/", views.FavoriteFoodDestroyView.as_view(), name="favorite-delete"),
+    path("profile/", FitnessProfileView.as_view(), name="fitness-profile"),
+    path("biometrics/", BiometricLogView.as_view(), name="fitness-biometrics"),
+    path("preferences/", FoodPreferenceView.as_view(), name="fitness-preferences"),
+    path("favorites/", FavoriteFoodListCreateView.as_view(), name="fitness-favorites"),
+    path("favorites/<uuid:pk>/", FavoriteFoodDeleteView.as_view(), name="fitness-favorite-delete"),
 ]

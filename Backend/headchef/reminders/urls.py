@@ -1,7 +1,7 @@
+# reminders/urls.py
 from django.urls import path
-from . import views
+from .views import ReminderPreferenceView
 
 urlpatterns = [
-    path("preferences/", views.ReminderPreferenceView.as_view(), name="reminder-preferences"),
-    path("upcoming/", views.UpcomingRemindersView.as_view(), name="reminder-upcoming"),
+    path("preferences/", ReminderPreferenceView.as_view(), name="reminder-preferences"),
 ]
