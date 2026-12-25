@@ -1,9 +1,11 @@
 import uuid
+from django.core.validators import MinValueValidator
+from django.db import models
+from ingredients.models import Ingredient, MeasurementUnit
 from decimal import Decimal
 from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import GinIndex
-from django.db import models
 
 
 class Recipe(models.Model):
@@ -164,3 +166,51 @@ class RecipeBookmark(models.Model):
                 fields=["user", "recipe"], name="unique_user_recipe_bookmark"
             )
         ]
+
+
+class RecipeIngredient(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    recipe = models.ForeignKey(
+        "Recipe",
+        on_delete=models.CASCADE,
+        related_name="recipe_ingredients",
+    )
+    ingredient = models.ForeignKey(
+        "ingredients.Ingredient",
+        on_delete=models.PROTECT,
+        related_name="recipe_usages",
+    )
+    quantity = models.DecimalField(
+        max_digits=7,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    unit = models.CharField(
+        max_length=16,
+        choices=MeasurementUnit.choices,
+        default=MeasurementUnit.GRAM,
+    )
+    prep_note = models.CharField(max_length=80, blank=True)  # e.g. "washed", "finely chopped"
+    macro_role = models.CharField(
+        max_length=16,
+        choices=Ingredient.MacroRole.choices,
+        blank=True,  # Blank = inherit ingredient.default_macro_role
+    )
+    is_discrete = models.BooleanField(default=False)  # True for whole eggs, chillies, cloves
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["recipe", "ingredient", "prep_note"],
+                name="unique_recipe_ingredient_line",
+            )
+        ]
+
+    @property
+    def resolved_macro_role(self) -> str:
+        return self.macro_role or self.ingredient.default_macro_role
+
+    def __str__(self):
+        return f"{self.quantity} {self.unit} {self.ingredient.name}"

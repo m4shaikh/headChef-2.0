@@ -8,5 +8,6 @@ urlpatterns = [
     path("api/v1/recipes/", include("recipes.urls")),
     path("api/v1/planner/", include("planner.urls")),
     path("api/v1/reminders/", include("reminders.urls")),
+    path("api/v1/ingredients/", include("ingredients.urls")),
 ]
 

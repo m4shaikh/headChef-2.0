@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "django_filters",
     # HeadChef apps
     "accounts",
+    "ingredients",
     "fitness",
     "recipes",
     "planner",
