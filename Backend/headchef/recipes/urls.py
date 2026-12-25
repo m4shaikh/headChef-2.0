@@ -1,9 +1,14 @@
 from django.urls import path
-from . import views
+from .views import (
+    RecipeExploreView,
+    RecipeListView,
+    ToggleRecipeLikeView,
+    ToggleRecipeSaveView,
+)
 
 urlpatterns = [
-    path("", views.RecipeListCreateView.as_view(), name="recipe-list"),
-    path("ingredients/", views.IngredientListView.as_view(), name="ingredient-list"),
-    path("<uuid:pk>/", views.RecipeDetailView.as_view(), name="recipe-detail"),
-    path("<uuid:pk>/cook-preview/", views.RecipeCookPreviewView.as_view(), name="recipe-cook-preview"),
+    path("explore/", RecipeExploreView.as_view(), name="recipes-explore"),
+    path("", RecipeListView.as_view(), name="recipes-list"),
+    path("<slug:slug>/like/", ToggleRecipeLikeView.as_view(), name="recipe-like"),
+    path("<slug:slug>/save/", ToggleRecipeSaveView.as_view(), name="recipe-save"),
 ]
