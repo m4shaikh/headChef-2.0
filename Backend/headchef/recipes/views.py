@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Recipe, RecipeBookmark, RecipeLike
+from .serializers import CookRecipeDetailSerializer
 from .serializers import ExploreRecipeSerializer
 
 
@@ -186,3 +187,14 @@ class ToggleRecipeSaveView(APIView):
             bookmark.delete()
 
         return Response({"saved": created}, status=status.HTTP_200_OK)      
+
+
+
+class RecipeDetailView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, slug):
+        recipe = get_object_or_404(
+            Recipe.objects.select_related("fitness_meta"), slug=slug
+        )
+        return Response(CookRecipeDetailSerializer(recipe).data)
