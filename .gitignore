@@ -61,7 +61,7 @@ media/
 .venv
 venv/
 env/
-
+database/
 # Testing
 .coverage
 .pytest_cache/

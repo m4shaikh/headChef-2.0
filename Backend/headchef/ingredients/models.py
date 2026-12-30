@@ -28,6 +28,7 @@ class MeasurementUnit(models.TextChoices):
 
 
 class Ingredient(models.Model):
+    
     class MacroRole(models.TextChoices):
         PROTEIN = "PROTEIN", "Protein"
         CARB = "CARB", "Carb"

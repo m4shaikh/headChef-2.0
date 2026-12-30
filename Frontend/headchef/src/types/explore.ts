@@ -16,32 +16,6 @@ export type CuisineId =
   | "Mexican"
   | "Continental";
 
-export type ShelfId =
-  | "most-liked"
-  | "trending"
-  | "under-20"
-  | "high-protein"
-  | "comfort";
-
-export interface ExploreRecipe {
-  id: string;
-  slug: string;
-  title: string;
-  cuisine: CuisineId;
-  cookMins: number;
-  calories: number;
-  proteinG: number;
-  dietLabel: string;
-  likes: number;
-  isSaved?: boolean;
-  isLiked?: boolean;
-  trendingRank?: number;
-  categories: CategoryId[];
-  ingredients?: string[];
-  image: string;
-  fallbackGradient?: string;
-}
-
 export interface ShelfPayload {
   total: number;
   items: ExploreRecipe[];
@@ -53,8 +27,49 @@ export interface ExploreApiResponse {
   shelves: Record<ShelfId, ShelfPayload>;
 }
 
+export type ShelfId =
+  | "most-liked"
+  | "few-ingredients"
+  | "quick-steps"
+  | "under-20"
+  | "high-protein"
+  | "discover";
+
+export interface ExploreRecipe {
+  id: string;
+  slug: string;
+  title: string;
+  cuisine: string;
+  prepMins: number;
+  cookMins: number;
+  totalMins: number;
+  calories: number | null;
+  proteinG: number | null;
+  dietLabel: string;
+  effortTier: string | null;
+  tags: string[];
+  likes: number;
+  ingredientCount: number;
+  stepCount: number;
+  isSaved: boolean;
+  isLiked: boolean;
+  image: string;
+}
+
+export interface ShelfPayload {
+  total: number;
+  items: ExploreRecipe[];
+}
+
+export interface ExploreApiResponse {
+  total_recipes: number;
+  cuisines: Array<{ cuisine: string; count: number }>;
+  diets: Array<{ diet_type: string; count: number }>;
+  shelves: Record<ShelfId, ShelfPayload>;
+}
+
 export type ActiveSelection =
-  | { type: "CATEGORY"; id: CategoryId; label: string }
-  | { type: "CUISINE"; id: CuisineId; label: string }
+  | { type: "CUISINE"; id: string; label: string }
+  | { type: "DIET"; id: string; label: string }
   | { type: "SHELF"; id: ShelfId; label: string }
   | null;

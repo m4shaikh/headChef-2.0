@@ -1,11 +1,12 @@
 import uuid
-from django.core.validators import MinValueValidator
-from django.db import models
-from ingredients.models import Ingredient, MeasurementUnit
 from decimal import Decimal
 from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import GinIndex
+from django.core.validators import MinValueValidator
+from django.db import models
+
+from ingredients.models import Ingredient, MeasurementUnit
 
 
 class Recipe(models.Model):
@@ -48,7 +49,9 @@ class RecipeFitnessMetadata(models.Model):
     protein_g = models.DecimalField(max_digits=5, decimal_places=1)
     carbs_g = models.DecimalField(max_digits=5, decimal_places=1)
     fat_g = models.DecimalField(max_digits=5, decimal_places=1)
-    protein_per_100kcal = models.DecimalField(max_digits=5, decimal_places=2, editable=False, default=0)
+    protein_per_100kcal = models.DecimalField(
+        max_digits=5, decimal_places=2, editable=False, default=0
+    )
     is_portion_scalable = models.BooleanField(default=True)
     tags = ArrayField(models.CharField(max_length=40), default=list, blank=True)
     allergens = ArrayField(models.CharField(max_length=40), default=list, blank=True)
@@ -64,43 +67,58 @@ class RecipeFitnessMetadata(models.Model):
     def save(self, *args, **kwargs):
         if self.calories_per_serving and self.calories_per_serving > 0:
             self.protein_per_100kcal = round(
-                (Decimal(self.protein_g) / Decimal(self.calories_per_serving)) * Decimal(100), 2
+                (Decimal(self.protein_g) / Decimal(self.calories_per_serving)) * Decimal(100),
+                2,
             )
         super().save(*args, **kwargs)
 
 
-class Ingredient(models.Model):
-    class Aisle(models.TextChoices):
-        PROTEIN_DAIRY = "Protein & Dairy", "Protein & Dairy"
-        GRAINS_PULSES = "Grains & Pulses", "Grains & Pulses"
-        PRODUCE = "Produce", "Produce"
-        PANTRY = "Pantry", "Pantry"
-
+class RecipeIngredient(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    name = models.CharField(max_length=120, unique=True)
-    aisle_category = models.CharField(max_length=32, choices=Aisle.choices, default=Aisle.PANTRY)
-    default_unit = models.CharField(max_length=24, default="g")
+    recipe = models.ForeignKey(
+        Recipe,
+        on_delete=models.CASCADE,
+        related_name="recipe_ingredients",
+    )
+    ingredient = models.ForeignKey(
+        "ingredients.Ingredient",
+        on_delete=models.PROTECT,
+        related_name="recipe_usages",
+    )
+    quantity = models.DecimalField(
+        max_digits=7,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    unit = models.CharField(
+        max_length=16,
+        choices=MeasurementUnit.choices,
+        default=MeasurementUnit.GRAM,
+    )
+    prep_note = models.CharField(max_length=80, blank=True)
+    macro_role = models.CharField(
+        max_length=16,
+        choices=Ingredient.MacroRole.choices,
+        blank=True,  # Blank = inherit ingredient.default_macro_role
+    )
+    is_discrete = models.BooleanField(default=False)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["recipe", "ingredient", "prep_note"],
+                name="unique_recipe_ingredient_line",
+            )
+        ]
+
+    @property
+    def resolved_macro_role(self) -> str:
+        return self.macro_role or self.ingredient.default_macro_role
 
     def __str__(self):
-        return self.name
-
-
-class RecipeIngredient(models.Model):
-    class MacroRole(models.TextChoices):
-        PROTEIN = "PROTEIN", "Protein"
-        CARB = "CARB", "Carb"
-        FAT = "FAT", "Fat"
-        SEASONING = "SEASONING", "Seasoning"
-
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    recipe = models.ForeignKey(Recipe, on_delete=models.CASCADE, related_name="ingredients")
-    ingredient = models.ForeignKey(Ingredient, on_delete=models.PROTECT)
-    quantity = models.DecimalField(max_digits=7, decimal_places=2)
-    unit = models.CharField(max_length=24)
-    macro_role = models.CharField(
-        max_length=16, choices=MacroRole.choices, default=MacroRole.SEASONING
-    )
-    is_discrete = models.BooleanField(default=False)  # True for whole eggs, chillies, rotis
+        return f"{self.quantity} {self.unit} {self.ingredient.name}"
 
 
 class RecipeStep(models.Model):
@@ -123,8 +141,11 @@ class RecipeStep(models.Model):
     class Meta:
         ordering = ["step_number"]
         constraints = [
-            models.UniqueConstraint(fields=["recipe", "step_number"], name="unique_recipe_step_num")
+            models.UniqueConstraint(
+                fields=["recipe", "step_number"], name="unique_recipe_step_num"
+            )
         ]
+
 
 class RecipeLike(models.Model):
     user = models.ForeignKey(
@@ -133,7 +154,7 @@ class RecipeLike(models.Model):
         related_name="recipe_likes",
     )
     recipe = models.ForeignKey(
-        "Recipe",
+        Recipe,
         on_delete=models.CASCADE,
         related_name="likes",
     )
@@ -154,7 +175,7 @@ class RecipeBookmark(models.Model):
         related_name="recipe_bookmarks",
     )
     recipe = models.ForeignKey(
-        "Recipe",
+        Recipe,
         on_delete=models.CASCADE,
         related_name="bookmarks",
     )
@@ -166,51 +187,3 @@ class RecipeBookmark(models.Model):
                 fields=["user", "recipe"], name="unique_user_recipe_bookmark"
             )
         ]
-
-
-class RecipeIngredient(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    recipe = models.ForeignKey(
-        "Recipe",
-        on_delete=models.CASCADE,
-        related_name="recipe_ingredients",
-    )
-    ingredient = models.ForeignKey(
-        "ingredients.Ingredient",
-        on_delete=models.PROTECT,
-        related_name="recipe_usages",
-    )
-    quantity = models.DecimalField(
-        max_digits=7,
-        decimal_places=2,
-        validators=[MinValueValidator(Decimal("0.01"))],
-    )
-    unit = models.CharField(
-        max_length=16,
-        choices=MeasurementUnit.choices,
-        default=MeasurementUnit.GRAM,
-    )
-    prep_note = models.CharField(max_length=80, blank=True)  # e.g. "washed", "finely chopped"
-    macro_role = models.CharField(
-        max_length=16,
-        choices=Ingredient.MacroRole.choices,
-        blank=True,  # Blank = inherit ingredient.default_macro_role
-    )
-    is_discrete = models.BooleanField(default=False)  # True for whole eggs, chillies, cloves
-    order = models.PositiveSmallIntegerField(default=0)
-
-    class Meta:
-        ordering = ["order", "id"]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["recipe", "ingredient", "prep_note"],
-                name="unique_recipe_ingredient_line",
-            )
-        ]
-
-    @property
-    def resolved_macro_role(self) -> str:
-        return self.macro_role or self.ingredient.default_macro_role
-
-    def __str__(self):
-        return f"{self.quantity} {self.unit} {self.ingredient.name}"

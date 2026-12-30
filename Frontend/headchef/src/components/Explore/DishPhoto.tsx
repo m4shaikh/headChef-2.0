@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Utensils } from "lucide-react";
-import { DEFAULT_GRADIENT } from "./exploreConfig";
+
+const DEFAULT_GRADIENT = "from-stone-800/85 via-amber-950/75 to-stone-700/80";
 
 export default function DishPhoto({
   src,
@@ -16,6 +17,10 @@ export default function DishPhoto({
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (!src || failed) {
     return (

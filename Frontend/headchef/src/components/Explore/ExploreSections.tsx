@@ -3,20 +3,14 @@
 import { ArrowLeft, ArrowRight, Loader2, Search, X } from "lucide-react";
 import type {
   ActiveSelection,
-  CategoryId,
-  CuisineId,
   ExploreRecipe,
   ShelfId,
 } from "@/types/explore";
-import {
-  CATEGORY_LIST,
-  CUISINE_LIST,
-  QUICK_JUMP_LINKS,
-} from "./exploreConfig";
+import { getCuisineVisual } from "./exploreConfig";
 import DishPhoto from "./DishPhoto";
 import RecipeCard from "./RecipeCard";
 
-interface CardActions {
+export interface CardActions {
   isSaved: (r: ExploreRecipe) => boolean;
   isLiked: (r: ExploreRecipe) => boolean;
   getLikeCount: (r: ExploreRecipe) => number;
@@ -25,20 +19,25 @@ interface CardActions {
 }
 
 export function ExploreHeader({
+  totalRecipes,
   searchQuery,
   onSearchChange,
-  showQuickJumps,
+  quickJumpLinks,
 }: {
+  totalRecipes?: number;
   searchQuery: string;
   onSearchChange: (val: string) => void;
-  showQuickJumps: boolean;
+  quickJumpLinks: Array<{ href: string; label: string }>;
 }) {
   return (
     <section className="space-y-5">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
           <p className="text-[11px] font-extrabold tracking-widest uppercase text-brand">
-            &mdash; Explore recipes
+            &mdash; Explore{" "}
+            {totalRecipes
+              ? `${totalRecipes.toLocaleString("en-IN")} recipes`
+              : "recipes"}
           </p>
           <h1 className="hc-heading mt-1 text-4xl text-ink sm:text-5xl">
             Browse by taste, cuisine &amp; favorites
@@ -67,9 +66,9 @@ export function ExploreHeader({
         </div>
       </div>
 
-      {showQuickJumps && (
+      {quickJumpLinks.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold">
-          {QUICK_JUMP_LINKS.map((link) => (
+          {quickJumpLinks.map((link) => (
             <a
               key={link.href}
               href={link.href}
@@ -84,64 +83,15 @@ export function ExploreHeader({
   );
 }
 
-export function CategoryGrid({
-  counts,
-  onSelect,
-}: {
-  counts: Partial<Record<CategoryId, number>>;
-  onSelect: (sel: ActiveSelection) => void;
-}) {
-  return (
-    <section id="explore-categories" className="scroll-mt-24 space-y-4">
-      <div>
-        <p className="text-[11px] font-extrabold tracking-widest uppercase text-brand">
-          &mdash; By cooking style
-        </p>
-        <h2 className="hc-heading mt-1 text-3xl text-ink sm:text-4xl">Categories</h2>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-6">
-        {CATEGORY_LIST.map((cat) => {
-          const Icon = cat.icon;
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() =>
-                onSelect({ type: "CATEGORY", id: cat.id, label: cat.label })
-              }
-              className="hc-card group flex flex-col justify-between p-4 text-left transition-all hover:-translate-y-1 hover:border-brand"
-            >
-              <span
-                className={`flex h-10 w-10 items-center justify-center rounded-xl ${cat.iconBg} ${cat.iconColor}`}
-              >
-                <Icon className="h-5 w-5" />
-              </span>
-
-              <div className="mt-4">
-                <p className="text-sm font-extrabold text-ink group-hover:text-brand">
-                  {cat.label}
-                </p>
-                <p className="mt-0.5 text-[11px] font-semibold text-ink-muted">
-                  {cat.tagline} &middot;{" "}
-                  <span className="hc-nums">{counts[cat.id] ?? 0}</span>
-                </p>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
 export function CuisineGrid({
-  counts,
+  cuisines,
   onSelect,
 }: {
-  counts: Partial<Record<CuisineId, number>>;
+  cuisines: Array<{ cuisine: string; count: number }>;
   onSelect: (sel: ActiveSelection) => void;
 }) {
+  if (cuisines.length === 0) return null;
+
   return (
     <section id="explore-cuisines" className="scroll-mt-24 space-y-4">
       <div>
@@ -152,39 +102,85 @@ export function CuisineGrid({
       </div>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-        {CUISINE_LIST.map((cuisine) => (
+        {cuisines.map(({ cuisine, count }) => {
+          const visual = getCuisineVisual(cuisine);
+          return (
+            <button
+              key={cuisine}
+              type="button"
+              onClick={() =>
+                onSelect({
+                  type: "CUISINE",
+                  id: cuisine,
+                  label: `${cuisine} Recipes`,
+                })
+              }
+              className="group relative h-36 overflow-hidden rounded-[1.25rem] border border-border text-left shadow-card transition-transform duration-200 hover:-translate-y-1"
+            >
+              <DishPhoto
+                src={visual.coverImage}
+                alt={cuisine}
+                fallbackGradient={visual.fallbackGradient}
+                className="transition-transform duration-300 group-hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 p-4 text-white">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="hc-heading truncate text-2xl leading-none text-white">
+                    {cuisine}
+                  </h3>
+                  <span className="hc-nums shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-extrabold backdrop-blur-sm">
+                    {count.toLocaleString("en-IN")}
+                  </span>
+                </div>
+                <p className="mt-1 truncate text-[11px] font-semibold text-white/80">
+                  {visual.subtitle}
+                </p>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+export function DietChips({
+  diets,
+  onSelect,
+}: {
+  diets: Array<{ diet_type: string; count: number }>;
+  onSelect: (sel: ActiveSelection) => void;
+}) {
+  if (diets.length === 0) return null;
+
+  return (
+    <section id="explore-diets" className="scroll-mt-24 space-y-4">
+      <div>
+        <p className="text-[11px] font-extrabold tracking-widest uppercase text-brand">
+          &mdash; Dietary preferences
+        </p>
+        <h2 className="hc-heading mt-1 text-3xl text-ink sm:text-4xl">By Diet</h2>
+      </div>
+
+      <div className="flex flex-wrap gap-2.5">
+        {diets.map(({ diet_type, count }) => (
           <button
-            key={cuisine.id}
+            key={diet_type}
             type="button"
             onClick={() =>
               onSelect({
-                type: "CUISINE",
-                id: cuisine.id,
-                label: `${cuisine.id} Recipes`,
+                type: "DIET",
+                id: diet_type,
+                label: `${diet_type} Recipes`,
               })
             }
-            className="group relative h-36 overflow-hidden rounded-[1.25rem] border border-border text-left shadow-card transition-transform duration-200 hover:-translate-y-1"
+            className="hc-card inline-flex items-center gap-2 px-4 py-2.5 text-sm font-extrabold text-ink transition-all hover:-translate-y-0.5 hover:border-brand hover:text-brand"
           >
-            <DishPhoto
-              src={cuisine.coverImage}
-              alt={cuisine.id}
-              fallbackGradient={cuisine.fallbackGradient}
-              className="transition-transform duration-300 group-hover:scale-105"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 p-4 text-white">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="hc-heading text-2xl leading-none text-white">
-                  {cuisine.id}
-                </h3>
-                <span className="hc-nums rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-extrabold backdrop-blur-sm">
-                  {counts[cuisine.id] ?? 0}
-                </span>
-              </div>
-              <p className="mt-1 truncate text-[11px] font-semibold text-white/80">
-                {cuisine.subtitle}
-              </p>
-            </div>
+            <span>{diet_type}</span>
+            <span className="hc-nums rounded-full bg-surface-muted px-2 py-0.5 text-[11px] text-ink-secondary">
+              {count.toLocaleString("en-IN")}
+            </span>
           </button>
         ))}
       </div>
@@ -209,7 +205,7 @@ export function RecipeShelf({
   subtitle: string;
   items: ExploreRecipe[];
   total: number;
-  badge?: (r: ExploreRecipe, idx: number) => string;
+  badge?: (r: ExploreRecipe, idx: number) => string | undefined;
   onSeeAll: () => void;
   actions: CardActions;
 }) {
@@ -231,7 +227,7 @@ export function RecipeShelf({
           onClick={onSeeAll}
           className="inline-flex items-center gap-1.5 text-xs font-extrabold text-brand hover:underline"
         >
-          See all ({total})
+          See all ({total.toLocaleString("en-IN")})
           <ArrowRight className="h-3.5 w-3.5" />
         </button>
       </div>
@@ -259,6 +255,8 @@ export function ExploreDrilldown({
   searchQuery,
   results,
   loading,
+  hasNextPage,
+  onLoadMore,
   onBack,
   onClearSelection,
   actions,
@@ -267,6 +265,8 @@ export function ExploreDrilldown({
   searchQuery: string;
   results: ExploreRecipe[];
   loading: boolean;
+  hasNextPage: boolean;
+  onLoadMore: () => void;
   onBack: () => void;
   onClearSelection: () => void;
   actions: CardActions;
@@ -288,9 +288,9 @@ export function ExploreDrilldown({
               {selection ? selection.label : `Search: "${searchQuery.trim()}"`}
             </h2>
             <p className="hc-nums text-xs font-semibold text-ink-secondary">
-              {loading
+              {loading && results.length === 0
                 ? "Loading recipes..."
-                : `${results.length} recipe${results.length === 1 ? "" : "s"}`}
+                : `Showing ${results.length} recipe${results.length === 1 ? "" : "s"}`}
             </p>
           </div>
         </div>
@@ -306,7 +306,7 @@ export function ExploreDrilldown({
         )}
       </div>
 
-      {loading ? (
+      {loading && results.length === 0 ? (
         <div className="flex items-center justify-center py-16 text-ink-secondary">
           <Loader2 className="h-6 w-6 animate-spin text-brand" />
         </div>
@@ -325,20 +325,36 @@ export function ExploreDrilldown({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {results.map((recipe) => (
-            <RecipeCard
-              key={recipe.id}
-              recipe={recipe}
-              isSaved={actions.isSaved(recipe)}
-              isLiked={actions.isLiked(recipe)}
-              likeCount={actions.getLikeCount(recipe)}
-              onToggleSave={actions.onToggleSave}
-              onToggleLike={actions.onToggleLike}
-              badgeText={recipe.dietLabel}
-            />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {results.map((recipe) => (
+              <RecipeCard
+                key={recipe.id}
+                recipe={recipe}
+                isSaved={actions.isSaved(recipe)}
+                isLiked={actions.isLiked(recipe)}
+                likeCount={actions.getLikeCount(recipe)}
+                onToggleSave={actions.onToggleSave}
+                onToggleLike={actions.onToggleLike}
+                badgeText={recipe.dietLabel || undefined}
+              />
+            ))}
+          </div>
+
+          {hasNextPage && (
+            <div className="flex justify-center pt-4">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={onLoadMore}
+                className="hc-btn-secondary inline-flex items-center gap-2 px-6 py-2.5 text-xs disabled:opacity-60"
+              >
+                {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Load More Recipes
+              </button>
+            </div>
+          )}
+        </>
       )}
     </section>
   );

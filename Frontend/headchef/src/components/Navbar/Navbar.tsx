@@ -18,7 +18,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 
 const NAV_LINKS = [
-  { href: "/", label: "Home" },
+  { href: "/home", label: "Home" },
   { href: "/explore", label: "Explore" },
   { href: "/planner", label: "Meal Plan" },
 ];
@@ -57,7 +57,7 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-surface/95 shadow-nav backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-8 lg:px-12">
+      <div className=" flex items-center justify-between gap-4 px-4 py-3 sm:px-8 lg:px-12">
         {/* Logo */}
         <Link
           href="/"

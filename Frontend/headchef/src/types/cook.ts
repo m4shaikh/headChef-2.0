@@ -31,12 +31,14 @@ export interface CookRecipe {
   cuisine: string;
   prepMins: number;
   cookMins: number;
-  baseCalories: number;
-  baseProteinG: number;
-  baseCarbsG: number;
-  baseFatG: number;
+  baseServings?: number;
+  baseCalories: number | null;
+  baseProteinG: number | null;
+  baseCarbsG: number | null;
+  baseFatG: number | null;
   ingredients: RecipeIngredient[];
   steps: RecipeStep[];
+  nutritionCoverage?: { matched: number; total: number } | null;
 }
 
 export interface StepTimerState {
