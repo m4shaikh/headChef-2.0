@@ -23,6 +23,8 @@ class Recipe(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    is_incomplete = models.BooleanField(default=False, db_index=True)
+    incomplete_ingredients = models.JSONField(default=list, blank=True)
 
     def __str__(self):
         return self.title
@@ -56,6 +58,8 @@ class RecipeFitnessMetadata(models.Model):
     tags = ArrayField(models.CharField(max_length=40), default=list, blank=True)
     allergens = ArrayField(models.CharField(max_length=40), default=list, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
+    is_incomplete = models.BooleanField(default=False, db_index=True)
+    incomplete_ingredients = models.JSONField(default=list, blank=True)
 
     class Meta:
         indexes = [

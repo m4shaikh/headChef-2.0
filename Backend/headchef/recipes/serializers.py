@@ -1,8 +1,14 @@
 from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist
 from rest_framework import serializers
+from ingredients.services import (
+    can_convert_to_grams,
+    ingredient_has_nutrition,
+    is_known_zero_cal,
+    is_unquantified_line,
+    resolve_line_measurement,
+)
 from .models import Recipe
-from .services import IMPLICIT_UNITS, ingredient_has_nutrition
 
 
 def _get_fitness_meta(recipe):
@@ -42,6 +48,7 @@ class ExploreRecipeSerializer(serializers.ModelSerializer):
     stepCount = serializers.SerializerMethodField()
     isSaved = serializers.SerializerMethodField()
     isLiked = serializers.SerializerMethodField()
+    isIncomplete = serializers.SerializerMethodField()
 
     class Meta:
         model = Recipe
@@ -63,8 +70,13 @@ class ExploreRecipeSerializer(serializers.ModelSerializer):
             "stepCount",
             "isSaved",
             "isLiked",
+            "isIncomplete",
             "image",
         ]
+        
+    def get_isIncomplete(self, obj):
+        meta = _get_fitness_meta(obj)
+        return bool(meta.is_incomplete) if meta else True
 
     def get_totalMins(self, obj):
         return (obj.prep_mins or 0) + (obj.cook_mins or 0)
@@ -117,6 +129,8 @@ class CookRecipeDetailSerializer(serializers.ModelSerializer):
     nutritionCoverage = serializers.SerializerMethodField()
     ingredients = serializers.SerializerMethodField()
     steps = serializers.SerializerMethodField()
+    isIncomplete = serializers.SerializerMethodField()
+    incompleteIngredients = serializers.SerializerMethodField()
 
     class Meta:
         model = Recipe
@@ -135,10 +149,19 @@ class CookRecipeDetailSerializer(serializers.ModelSerializer):
             "baseCarbsG",
             "baseFatG",
             "nutritionCoverage",
+            "isIncomplete",
+            "incompleteIngredients",
             "ingredients",
             "steps",
         ]
 
+    def get_isIncomplete(self, obj):
+        meta = _get_fitness_meta(obj)
+        return bool(meta.is_incomplete) if meta else True
+
+    def get_incompleteIngredients(self, obj):
+        meta = _get_fitness_meta(obj)
+        return list(meta.incomplete_ingredients) if meta and meta.incomplete_ingredients else []
     def get_image(self, obj):
         return _build_cloudinary_url(obj.image_public_id)
 
@@ -163,15 +186,16 @@ class CookRecipeDetailSerializer(serializers.ModelSerializer):
         if not lines:
             return None
 
-        matched = sum(
-            1
-            for line in lines
-            if ingredient_has_nutrition(line.ingredient)
-            and not (
-                line.unit == "g"
-                and (line.prep_note or "").strip().lower() in IMPLICIT_UNITS
+        def _line_matched(line) -> bool:
+            if is_known_zero_cal(line.ingredient):
+                return True
+            if is_unquantified_line(line) or not ingredient_has_nutrition(line.ingredient):
+                return False
+            return can_convert_to_grams(
+                line.ingredient, line.quantity, line.unit, prep_note=line.prep_note
             )
-        )
+
+        matched = sum(1 for line in lines if _line_matched(line))
         if matched == 0:
             return None
         return {"matched": matched, "total": len(lines)}
@@ -179,23 +203,21 @@ class CookRecipeDetailSerializer(serializers.ModelSerializer):
     def get_ingredients(self, obj):
         items = []
         for line in obj.recipe_ingredients.all():
-            note = (line.prep_note or "").strip()
-            # Clean display when importer left a container unit like "cans" in prep_note
-            if line.unit == "g" and note.lower() in IMPLICIT_UNITS:
-                display_unit = note
-                display_name = line.ingredient.name
-            else:
-                display_unit = line.unit
-                display_name = (
-                    f"{line.ingredient.name} ({note})" if note else line.ingredient.name
-                )
-
+            resolved = resolve_line_measurement(
+                line.ingredient.name, line.quantity, line.unit, line.prep_note or ""
+            )
+            display_name = (
+                f"{line.ingredient.name} ({resolved['note']})"
+                if resolved["note"]
+                else line.ingredient.name
+            )
             items.append(
                 {
                     "id": str(line.id),
                     "name": display_name,
-                    "quantity": float(line.quantity),
-                    "unit": display_unit,
+                    "quantity": float(resolved["quantity"]),
+                    "unit": resolved["unit"],
+                    "isUnquantified": resolved["is_unquantified"],
                     "macroRole": line.resolved_macro_role,
                     "isDiscrete": line.is_discrete,
                 }
